@@ -1,0 +1,100 @@
+<div class="dash">
+  <div class="dash-header">
+    <div>
+      <h1 class="dash-title">BIENVENIDO <span class="dash-name">{{ username | uppercase }}</span></h1>
+      <p class="dash-sub">Panel de control del sistema de picking optimizado con DRL</p>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon stat-icon--purple">
+        <svg viewBox="0 0 20 20" fill="currentColor"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"/><path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"/></svg>
+      </div>
+      <div class="stat-info">
+        <span class="stat-val">6</span>
+        <span class="stat-label">Pasillos configurados</span>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon stat-icon--pink">
+        <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
+      </div>
+      <div class="stat-info">
+        <span class="stat-val">{{ activeOperators }}</span>
+        <span class="stat-label">Operadores activos</span>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon" [ngClass]="'stat-icon--' + (congestionCount > 0 ? 'orange' : 'green')">
+        <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+      </div>
+      <div class="stat-info">
+        <span class="stat-val">{{ congestionCount }}</span>
+        <span class="stat-label">Pasillos congestionados</span>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon" [ngClass]="'stat-icon--' + (modelStatusClass === 'active' ? 'green' : modelStatusClass === 'warning' ? 'orange' : 'pink')">
+        <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/></svg>
+      </div>
+      <div class="stat-info">
+        <span class="stat-val stat-val--sm">{{ modelStatus }}</span>
+        <span class="stat-label">Modelo DRL</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error de conexión -->
+  <div class="conn-banner" *ngIf="apiError">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span>No se puede conectar con el servidor DRL en <strong>localhost:8001</strong>. Verifica que el backend esté corriendo.</span>
+  </div>
+
+  <!-- Congestión actual por pasillo -->
+  <div class="section-title">Estado de Pasillos</div>
+  <div class="aisles-row" *ngIf="health; else loadingAisles">
+    <div class="aisle-mini" *ngFor="let a of aisleEntries"
+         [class.aisle-mini--warn]="a.count === 2"
+         [class.aisle-mini--crit]="a.count > 2">
+      <span class="aisle-mini-name">{{ a.name }}</span>
+      <span class="aisle-mini-count">{{ a.count }}</span>
+      <span class="aisle-mini-label">ops</span>
+    </div>
+  </div>
+  <ng-template #loadingAisles>
+    <div class="loading-row" *ngIf="!apiError">
+      <div class="aisle-mini loading-placeholder" *ngFor="let x of [1,2,3,4,5,6]"></div>
+    </div>
+  </ng-template>
+
+  <!-- Accesos rápidos -->
+  <div class="section-title" style="margin-top:28px">Accesos Rápidos</div>
+  <div class="quick-actions">
+    <a class="qa-card" routerLink="/rutas">
+      <div class="qa-icon qa-icon--purple">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+      </div>
+      <span class="qa-label">Generar Ruta</span>
+      <span class="qa-sub">Optimizar picking con DRL</span>
+    </a>
+    <a class="qa-card" routerLink="/asignar-ruta">
+      <div class="qa-icon qa-icon--pink">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a7.5 7.5 0 0 1 13 0"/><path d="M17 11l2 2 4-4"/></svg>
+      </div>
+      <span class="qa-label">Asignar Ruta</span>
+      <span class="qa-sub">Registrar operadores activos</span>
+    </a>
+    <a class="qa-card" routerLink="/monitoreo">
+      <div class="qa-icon qa-icon--green">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      </div>
+      <span class="qa-label">Monitoreo</span>
+      <span class="qa-sub">Ver congestión en tiempo real</span>
+    </a>
+  </div>
+</div>

@@ -1,0 +1,84 @@
+<div class="cong-page">
+
+  <div class="cong-header">
+    <div>
+      <h1 class="cong-title">Reporte de <span class="accent">Congestión</span></h1>
+      <p class="cong-sub">Ocupación por pasillo, evolución horaria e incidentes detectados</p>
+    </div>
+    <button class="btn-refresh" (click)="load()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+      Refrescar
+    </button>
+  </div>
+
+  <div class="error-box" *ngIf="error">{{ error }}</div>
+
+  <div *ngIf="!error">
+
+    <!-- Ocupación por pasillo -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Ocupación por Pasillo</span></div>
+      <div class="empty" *ngIf="!loading && byAisle.length === 0">
+        <p>Sin datos de congestión registrados</p>
+      </div>
+      <div class="aisle-bars" *ngIf="byAisle.length > 0">
+        <div class="ab-row" *ngFor="let a of byAisle">
+          <span class="ab-name">Pasillo {{ a.aisle }}</span>
+          <div class="ab-track">
+            <div class="ab-fill" [class]="'lvl-' + congLevel(a.avg_congestion)" [style.width.%]="aislePct(a.alert_count)"></div>
+          </div>
+          <span class="ab-count">{{ a.alert_count }} alertas</span>
+          <span class="ab-avg">prom. {{ a.avg_congestion | number:'1.1-1' }} ops</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Evolución por hora -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Evolución por Hora</span></div>
+      <div class="empty" *ngIf="!loading && byHour.length === 0">
+        <p>Sin actividad horaria registrada</p>
+      </div>
+      <div class="hour-chart" *ngIf="byHour.length > 0">
+        <div class="hc-bar-wrap" *ngFor="let h of byHour">
+          <div class="hc-bar-col">
+            <div class="hc-bar" [style.height.%]="hourPct(h.alerts)" [class.has-alerts]="h.alerts > 0"
+                 [title]="h.alerts + ' alertas, ' + h.routes + ' rutas'"></div>
+          </div>
+          <span class="hc-label">{{ hourLabel(h.hour) }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabla de incidentes -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Incidentes de Congestión</span>
+        <span class="badge">{{ incidents.length }}</span>
+      </div>
+      <div class="empty" *ngIf="!loading && incidents.length === 0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg>
+        <p>No hay incidentes de congestión registrados</p>
+      </div>
+      <div class="inc-table" *ngIf="incidents.length > 0">
+        <div class="inc-head">
+          <span>Pasillo</span><span>Ubicación</span><span class="center">Nivel</span><span class="center">Orden</span><span>Fecha</span>
+        </div>
+        <div class="inc-row" *ngFor="let i of incidents">
+          <span class="inc-aisle">Pasillo {{ i.aisle }}</span>
+          <span class="inc-loc">{{ i.location_label || (i.aisle + i.shelf) }}</span>
+          <span class="center">
+            <span class="lvl-pill" [class.lp-high]="i.congestion_level >= 2" [class.lp-mid]="i.congestion_level === 1">
+              {{ i.congestion_level }} ops
+            </span>
+          </span>
+          <span class="center inc-order">#{{ i.order_id }}</span>
+          <span class="inc-date">{{ formatDate(i.generated_at) }}</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="loading-box" *ngIf="loading"><div class="spinner"></div> Cargando reporte...</div>
+</div>

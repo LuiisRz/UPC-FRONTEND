@@ -1,0 +1,136 @@
+<div class="rend-page">
+
+  <div class="rend-header">
+    <div>
+      <h1 class="rend-title">Rendimiento de <span class="accent">Operarios</span></h1>
+      <p class="rend-sub">Historial de desempeño · tiempos, rutas completadas y eficiencia</p>
+    </div>
+    <button class="btn-refresh" (click)="load()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+      Refrescar
+    </button>
+  </div>
+
+  <!-- Error -->
+  <div class="error-box" *ngIf="error">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    {{ error }}
+  </div>
+
+  <div *ngIf="!error">
+
+    <!-- Totales globales -->
+    <div class="global-stats">
+      <div class="gs-card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="20 6 9 17 4 12"/></svg>
+        <span class="gs-val">{{ totalCompleted }}</span>
+        <span class="gs-lbl">Órdenes completadas</span>
+      </div>
+      <div class="gs-card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a2 2 0 00-4 0v2M8 7V5a2 2 0 014 0"/></svg>
+        <span class="gs-val">{{ totalItems }}</span>
+        <span class="gs-lbl">Items recolectados</span>
+      </div>
+      <div class="gs-card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h18M3 6l9-3 9 3M3 18l9 3 9-3"/></svg>
+        <span class="gs-val">{{ totalDistance }}<small>u</small></span>
+        <span class="gs-lbl">Distancia total</span>
+      </div>
+      <div class="gs-card" [style.border-color]="avgEfficiency >= 80 ? 'rgba(74,222,128,.3)' : avgEfficiency >= 50 ? 'rgba(251,191,36,.3)' : 'rgba(248,113,113,.3)'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        <span class="gs-val" [style.color]="efficiencyColor(avgEfficiency)">{{ avgEfficiency }}<small>%</small></span>
+        <span class="gs-lbl">Eficiencia promedio</span>
+      </div>
+    </div>
+
+    <!-- Tabla de operarios -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Detalle por Operario</span>
+        <div class="sort-group">
+          <span class="sort-label">Ordenar por:</span>
+          <button class="sort-btn" [class.sort-active]="sortBy==='completed'"  (click)="sortBy='completed'">Completadas</button>
+          <button class="sort-btn" [class.sort-active]="sortBy==='items'"      (click)="sortBy='items'">Items</button>
+          <button class="sort-btn" [class.sort-active]="sortBy==='distance'"   (click)="sortBy='distance'">Distancia</button>
+          <button class="sort-btn" [class.sort-active]="sortBy==='efficiency'" (click)="sortBy='efficiency'">Eficiencia</button>
+        </div>
+      </div>
+
+      <div class="ops-loading" *ngIf="loading">
+        <div class="skeleton" *ngFor="let x of [1,2,3]"></div>
+      </div>
+
+      <div class="ops-empty" *ngIf="!loading && operators.length === 0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a7.5 7.5 0 0113 0"/></svg>
+        <p>No hay datos de operarios aún</p>
+      </div>
+
+      <div class="ops-table" *ngIf="!loading && operators.length > 0">
+
+        <div class="table-head">
+          <span>Operario</span>
+          <span class="center">Estado</span>
+          <span class="center">Completadas</span>
+          <span class="center">Items total</span>
+          <span class="center">Prom. items/orden</span>
+          <span class="center">Dist. total</span>
+          <span class="center">Prom. dist.</span>
+          <span class="center">Eficiencia</span>
+          <span>Última orden</span>
+        </div>
+
+        <div class="table-row" *ngFor="let op of sorted; let i = index"
+             [class.row-top]="i === 0 && op.orders_completed > 0">
+          <!-- Operario -->
+          <div class="cell-op">
+            <div class="op-av">{{ initials(op.name) }}</div>
+            <div class="op-info">
+              <span class="op-name">{{ op.name }}</span>
+              <span class="op-badge">{{ op.badge }}</span>
+            </div>
+            <span class="rank-badge" *ngIf="i === 0 && op.orders_completed > 0">⭐ Top</span>
+          </div>
+          <!-- Estado -->
+          <div class="cell-center">
+            <span class="status-pill" [attr.data-status]="op.status">{{ statusLabel(op.status) }}</span>
+          </div>
+          <!-- Completadas -->
+          <div class="cell-center">
+            <span class="big-num green">{{ op.orders_completed }}</span>
+            <span class="sub-num">/ {{ op.orders_total }}</span>
+          </div>
+          <!-- Items total -->
+          <div class="cell-center">
+            <span class="big-num">{{ op.total_items_picked }}</span>
+          </div>
+          <!-- Prom items -->
+          <div class="cell-center">
+            <span class="big-num">{{ op.avg_items | number:'1.1-1' }}</span>
+          </div>
+          <!-- Distancia total -->
+          <div class="cell-center">
+            <span class="big-num">{{ op.total_distance }}<small>u</small></span>
+          </div>
+          <!-- Prom distancia -->
+          <div class="cell-center">
+            <span class="big-num">{{ op.avg_distance }}<small>u</small></span>
+          </div>
+          <!-- Eficiencia -->
+          <div class="cell-center">
+            <div class="eff-wrap">
+              <div class="eff-bar">
+                <div class="eff-fill" [style.width.%]="op.efficiency"
+                     [style.background]="efficiencyColor(op.efficiency)"></div>
+              </div>
+              <span class="eff-pct" [style.color]="efficiencyColor(op.efficiency)">{{ op.efficiency }}%</span>
+            </div>
+          </div>
+          <!-- Última orden -->
+          <div class="cell-date">{{ timeSince(op.last_order_at) }}</div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>

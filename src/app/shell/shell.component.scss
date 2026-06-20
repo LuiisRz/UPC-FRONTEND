@@ -1,0 +1,14 @@
+.shell {
+  display: flex;
+  min-height: 100vh;
+  background: #0a0a0f;
+}
+
+.shell-content {
+  flex: 1;
+  min-width: 0;
+  margin-left: 220px;       /* igual al ancho del sidebar fijo */
+  background: #0a0a0f;
+  min-height: 100vh;
+  overflow-y: auto;
+}

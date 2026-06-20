@@ -1,0 +1,188 @@
+<div class="mon-page">
+
+  <!-- Header -->
+  <div class="mon-header">
+    <div>
+      <h1 class="mon-title">Centro de <span class="mon-accent">Monitoreo</span></h1>
+      <p class="mon-sub">Estado en tiempo real del almacén · actualiza cada 8s</p>
+    </div>
+    <div class="header-right">
+      <span class="update-chip" *ngIf="lastUpdate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        {{ lastUpdate }}
+      </span>
+      <button class="btn-refresh" (click)="fetch()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+        Refrescar
+      </button>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="conn-error" *ngIf="error">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    {{ error }}
+  </div>
+
+  <div *ngIf="!error">
+
+    <!-- ── Fila superior: Health Score + Stats ── -->
+    <div class="top-row">
+
+      <!-- Health Score -->
+      <div class="health-card">
+        <div class="health-ring-wrap">
+          <svg class="health-ring" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10"/>
+            <circle cx="60" cy="60" r="52" fill="none"
+                    [attr.stroke]="healthColor" stroke-width="10"
+                    stroke-linecap="round"
+                    [attr.stroke-dasharray]="326.7"
+                    [attr.stroke-dashoffset]="326.7 - (326.7 * healthScore / 100)"
+                    transform="rotate(-90 60 60)"
+                    style="transition: stroke-dashoffset .6s ease, stroke .4s ease"/>
+            <text x="60" y="56" text-anchor="middle" fill="#f9fafb" font-size="22" font-weight="700" font-family="monospace">{{ healthScore }}</text>
+            <text x="60" y="72" text-anchor="middle" fill="#6b7280" font-size="10" font-family="sans-serif">/ 100</text>
+          </svg>
+        </div>
+        <div class="health-info">
+          <span class="health-label" [style.color]="healthColor">{{ healthLabel }}</span>
+          <span class="health-sub">Salud del almacén</span>
+          <div class="health-badges">
+            <span class="hb" [class.hb-ok]="modelOk" [class.hb-err]="!modelOk">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg>
+              DRL {{ modelOk ? 'activo' : 'inactivo' }}
+            </span>
+            <span class="hb hb-warn" *ngIf="trainingRunning">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
+              Entrenando
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a7.5 7.5 0 0113 0"/></svg>
+          <span class="stat-val">{{ totalActive }}</span>
+          <span class="stat-lbl">Operarios activos</span>
+        </div>
+        <div class="stat-card" [class.stat-alert]="inProgressOrders > 0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+          <span class="stat-val">{{ inProgressOrders }}</span>
+          <span class="stat-lbl">En progreso</span>
+        </div>
+        <div class="stat-card" [class.stat-warn]="pendingOrders > 0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a2 2 0 00-4 0v2M8 7V5a2 2 0 014 0"/></svg>
+          <span class="stat-val">{{ pendingOrders }}</span>
+          <span class="stat-lbl">Pendientes</span>
+        </div>
+        <div class="stat-card stat-ok">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="20 6 9 17 4 12"/></svg>
+          <span class="stat-val">{{ completedToday }}</span>
+          <span class="stat-lbl">Completadas</span>
+        </div>
+        <div class="stat-card" [class.stat-crit]="criticalAlerts > 0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span class="stat-val">{{ criticalAlerts }}</span>
+          <span class="stat-lbl">Alertas críticas</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Fila media: Pasillos + Alertas ── -->
+    <div class="mid-row">
+
+      <!-- Pasillos -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Estado de Pasillos</span>
+          <div class="legend">
+            <span class="leg ok">Libre</span>
+            <span class="leg warning">Al límite</span>
+            <span class="leg critical">Congestionado</span>
+          </div>
+        </div>
+        <div class="aisles-grid">
+          <div class="aisle-card" *ngFor="let a of aisles" [class]="'aisle-' + a.level">
+            <div class="aisle-top">
+              <span class="aisle-name">Pasillo {{ a.name }}</span>
+              <span class="aisle-chip" [class]="'chip-' + a.level">
+                {{ a.level === 'ok' ? 'Libre' : a.level === 'warning' ? 'Al límite' : 'Congestionado' }}
+              </span>
+            </div>
+            <div class="aisle-bar-wrap">
+              <div class="aisle-bar" [style.width.%]="a.pct" [class]="'bar-' + a.level"></div>
+            </div>
+            <div class="aisle-count">{{ a.operators }} / {{ a.max }} operarios</div>
+            <div class="aisle-ops" *ngIf="a.opNames.length > 0">
+              <span class="op-name-tag" *ngFor="let n of a.opNames">{{ n.split(' ')[0] }}</span>
+            </div>
+            <div class="aisle-empty" *ngIf="a.operators === 0">Pasillo libre</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alertas -->
+      <div class="panel alerts-panel">
+        <div class="panel-header">
+          <span class="panel-title">Alertas Activas</span>
+          <span class="alerts-badge" *ngIf="alerts.length > 0">{{ alerts.length }}</span>
+        </div>
+
+        <div class="alerts-empty" *ngIf="alerts.length === 0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg>
+          <p>Sin alertas activas</p>
+          <span>El almacén opera con normalidad</span>
+        </div>
+
+        <div class="alerts-list" *ngIf="alerts.length > 0">
+          <div class="alert-item" *ngFor="let a of alerts" [class]="'alert-' + a.level">
+            <div class="alert-icon-wrap" [class]="'icon-' + a.level">
+              <svg *ngIf="a.level === 'critical'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <svg *ngIf="a.level === 'warning'"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <svg *ngIf="a.level === 'info'"     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            </div>
+            <div class="alert-body">
+              <span class="alert-msg">{{ a.message }}</span>
+              <span class="alert-detail">{{ a.detail }}</span>
+            </div>
+            <span class="alert-time">{{ timeSince(a.timestamp.toISOString()) }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Actividad reciente ── -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Actividad Reciente</span>
+        <div class="legend">
+          <span class="leg ok">Completada</span>
+          <span class="leg warning">En progreso</span>
+          <span class="leg critical">Pendiente</span>
+        </div>
+      </div>
+      <div class="orders-feed">
+        <div class="feed-item" *ngFor="let o of recentOrders.slice(0, 10)">
+          <div class="feed-dot" [ngClass]="'dot-' + o.status"></div>
+          <div class="feed-body">
+            <span class="feed-id">Orden #{{ o.order_id }}</span>
+            <span class="feed-op" *ngIf="o.operator_name">{{ o.operator_name }}</span>
+            <span class="feed-op muted" *ngIf="!o.operator_name">Sin asignar</span>
+          </div>
+          <div class="feed-chips">
+            <span class="prio-chip" [attr.data-prio]="o.priority">{{ priorityLabel(o.priority) }}</span>
+            <span *ngIf="o.transport_type" class="transport-mini" [attr.data-t]="o.transport_type">{{ o.transport_type }}</span>
+          </div>
+          <div class="feed-right">
+            <span class="feed-status" [ngClass]="'status-' + o.status">{{ statusLabel(o.status) }}</span>
+            <span class="feed-time">{{ timeSince(o.created_at) }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>

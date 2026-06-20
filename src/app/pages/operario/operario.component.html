@@ -1,0 +1,280 @@
+<div class="op-page">
+  <div class="op-container">
+
+    <!-- ── Header ── -->
+    <div class="op-header">
+      <div class="op-id-group">
+        <div class="op-avatar-lg">{{ initials(operatorName) }}</div>
+        <div>
+          <span class="op-hello">Bienvenido</span>
+          <span class="op-name">{{ operatorName }}</span>
+          <span class="op-badge">{{ badge }}</span>
+        </div>
+      </div>
+      <div class="op-header-right">
+        <span class="gps-pill" [class.gps-on]="gpsEnabled">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          {{ gpsEnabled ? 'GPS activo' : 'Sin GPS' }}
+        </span>
+        <button class="btn-logout" (click)="logout()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Salir
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Tabs ── -->
+    <div class="op-tabs">
+      <button class="op-tab" [class.op-tab-active]="activeTab === 'route'" (click)="setTab('route')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+        Ruta actual
+        <span class="tab-dot" *ngIf="hasRoute"></span>
+      </button>
+      <button class="op-tab" [class.op-tab-active]="activeTab === 'history'" (click)="setTab('history')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Historial
+        <span class="tab-badge" *ngIf="orders.length > 0">{{ orders.length }}</span>
+      </button>
+    </div>
+
+    <!-- ══════════ TAB: RUTA ACTUAL ══════════ -->
+    <div *ngIf="activeTab === 'route'">
+
+      <!-- Loading -->
+      <div class="state-box" *ngIf="loading">
+        <div class="spinner"></div>
+        <span>Buscando tu ruta...</span>
+      </div>
+
+      <!-- Sin ruta -->
+      <div class="state-box no-route-box" *ngIf="!loading && !hasRoute">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <h3>Sin ruta asignada</h3>
+        <p>Espera a que el supervisor te asigne una orden de picking.</p>
+        <button class="btn-secondary" (click)="loadRoute()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+          Verificar de nuevo
+        </button>
+      </div>
+
+      <!-- Ruta activa -->
+      <div class="route-view" *ngIf="!loading && hasRoute">
+
+        <!-- Info de orden -->
+        <div class="order-bar">
+          <div class="order-bar-left">
+            <span class="order-num">Orden #{{ orderId }}</span>
+            <span class="prio-chip" [attr.data-prio]="priority">{{ priorityLabel(priority) }}</span>
+            <span class="transport-chip" *ngIf="transportType" [attr.data-t]="transportType">{{ transportType }}</span>
+          </div>
+          <button class="btn-icon-sm" (click)="loadRoute()" title="Refrescar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+          </button>
+        </div>
+
+        <!-- Progreso -->
+        <div class="progress-card">
+          <div class="progress-header">
+            <span class="progress-label">Progreso del picking</span>
+            <span class="progress-frac">{{ currentStepIdx }} / {{ pickSteps.length }} items</span>
+          </div>
+          <div class="progress-bar-wrap">
+            <div class="progress-fill" [style.width.%]="progress"></div>
+          </div>
+          <div class="progress-pct">{{ progress }}% completado</div>
+        </div>
+
+        <!-- Completado -->
+        <div class="all-done-card" *ngIf="allDone">
+          <div class="done-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <div>
+            <h3>¡Ruta completada!</h3>
+            <p>Dirígete a la zona de despacho para entregar los productos recogidos.</p>
+          </div>
+        </div>
+
+        <!-- Paso actual -->
+        <div class="step-card" *ngIf="!allDone && currentStep">
+
+          <div class="step-header">
+            <span class="step-label">PASO {{ currentStepIdx + 1 }} DE {{ pickSteps.length }}</span>
+            <span class="step-dist">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18"/><path d="M3 6l9-3 9 3M3 18l9 3 9-3"/></svg>
+              {{ currentStep.distance_from_prev }} u
+            </span>
+          </div>
+
+          <div class="step-location">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            {{ currentStep.location }}
+          </div>
+
+          <div class="step-product-name">{{ currentStep.product_name }}</div>
+
+          <div class="step-qty-row">
+            <div class="step-qty-badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-4 0v2M8 7V5a2 2 0 014 0"/></svg>
+              Cantidad a recoger: <strong>{{ currentStep.quantity }}</strong>
+            </div>
+          </div>
+
+          <!-- Alerta congestión -->
+          <div class="cong-alert" *ngIf="currentStep.congestion_alert">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Pasillo congestionado — {{ currentStep.congestion_in_aisle }} operario(s) en zona. Considera esperar.
+          </div>
+
+          <!-- Flash éxito -->
+          <div class="step-success" *ngIf="stepSuccess">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+            ¡Item recogido correctamente!
+          </div>
+
+          <!-- Reporte de problema -->
+          <div class="issue-box" *ngIf="showIssue">
+            <label class="issue-label">Describe el problema</label>
+            <textarea class="issue-input" [(ngModel)]="issueText"
+                      placeholder="Ej: Producto no encontrado, dañado, cantidad incorrecta..."
+                      rows="3"></textarea>
+          </div>
+
+          <!-- Acciones -->
+          <div class="step-actions">
+            <button class="btn-issue" [class.btn-issue-active]="showIssue" (click)="showIssue = !showIssue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              Problema
+            </button>
+            <button class="btn-confirm" (click)="confirmStep()" [disabled]="confirming">
+              <span *ngIf="!confirming">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                Confirmar recolección
+              </span>
+              <span *ngIf="confirming" class="spinner"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Lista de pasos -->
+        <div class="steps-list">
+          <div class="steps-list-title">Todos los pasos de la ruta</div>
+          <div class="step-item" *ngFor="let s of pickSteps; let i = index"
+               [class.step-done]="i < currentStepIdx"
+               [class.step-current]="i === currentStepIdx">
+            <div class="step-dot">
+              <svg *ngIf="i < currentStepIdx" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+              <span *ngIf="i >= currentStepIdx">{{ i + 1 }}</span>
+            </div>
+            <span class="step-item-loc">{{ s.aisle }}{{ s.shelf }}</span>
+            <span class="step-item-name">{{ s.product_name }}</span>
+            <span class="step-item-qty">× {{ s.quantity }}</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- GPS warning -->
+      <div class="gps-warn" *ngIf="gpsError">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        {{ gpsError }}
+        <button (click)="requestGps()">Reintentar</button>
+      </div>
+    </div>
+
+    <!-- ══════════ TAB: HISTORIAL ══════════ -->
+    <div *ngIf="activeTab === 'history'">
+
+      <div class="state-box" *ngIf="historyLoading">
+        <div class="spinner"></div>
+        <span>Cargando historial...</span>
+      </div>
+
+      <div class="state-box" *ngIf="!historyLoading && orders.length === 0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:40px;height:40px;color:#374151"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <p style="color:#6b7280;font-size:14px;">No tienes rutas completadas aún.</p>
+      </div>
+
+      <div class="history-list" *ngIf="!historyLoading && orders.length > 0">
+        <div class="history-card" *ngFor="let o of orders" (click)="openOrderDetail(o.order_id)">
+          <div class="history-card-left" [attr.data-prio]="o.priority"></div>
+          <div class="history-body">
+            <div class="history-top">
+              <span class="history-id">Orden #{{ o.order_id }}</span>
+              <span class="prio-chip" [attr.data-prio]="o.priority">{{ priorityLabel(o.priority) }}</span>
+              <span class="status-chip" [ngClass]="'status-' + o.status">{{ statusLabel(o.status) }}</span>
+            </div>
+            <div class="history-meta">
+              <span>{{ o.total_items }} items</span>
+              <span *ngIf="o.total_distance">· {{ o.total_distance }} u</span>
+              <span *ngIf="o.transport_type">· {{ o.transport_type }}</span>
+              <span *ngIf="o.congestion_alerts && o.congestion_alerts > 0" class="alert-meta">· ⚠ {{ o.congestion_alerts }} alertas</span>
+            </div>
+            <div class="history-date">{{ o.created_at | date:'dd/MM/yyyy HH:mm' }}</div>
+          </div>
+          <div class="history-arrow">›</div>
+        </div>
+      </div>
+
+      <!-- Modal detalle de orden -->
+      <div class="detail-overlay" *ngIf="selectedOrder || detailLoading" (click)="closeDetail()">
+        <div class="detail-modal" (click)="$event.stopPropagation()">
+
+          <div class="detail-modal-header">
+            <div class="detail-modal-title" *ngIf="selectedOrder">
+              <span class="history-id">Orden #{{ selectedOrder.id }}</span>
+              <span class="status-chip" [ngClass]="'status-' + selectedOrder.status">{{ statusLabel(selectedOrder.status) }}</span>
+            </div>
+            <div class="detail-modal-title" *ngIf="detailLoading">
+              <div class="spinner"></div>
+              <span style="color:#6b7280;font-size:13px;">Cargando...</span>
+            </div>
+            <button class="btn-close-modal" (click)="closeDetail()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <div class="detail-modal-body" *ngIf="selectedOrder">
+            <div class="detail-summary">
+              <div class="summary-stat">
+                <span class="summary-val">{{ selectedOrder.total_items }}</span>
+                <span class="summary-lbl">Items</span>
+              </div>
+              <div class="summary-stat">
+                <span class="summary-val">{{ selectedOrder.items?.length ?? 0 }}</span>
+                <span class="summary-lbl">Productos</span>
+              </div>
+              <div class="summary-stat">
+                <span class="summary-val">{{ pickedCount(selectedOrder.items) }}</span>
+                <span class="summary-lbl">Recogidos</span>
+              </div>
+            </div>
+
+            <div class="detail-items-title">Productos de la orden</div>
+
+            <div class="detail-items-list">
+              <div class="detail-item" *ngFor="let it of selectedOrder.items">
+                <div class="detail-item-left">
+                  <span class="detail-loc">{{ it.aisle }}{{ it.shelf }}</span>
+                  <div class="detail-item-info">
+                    <span class="detail-item-name">{{ it.name }}</span>
+                    <span class="detail-item-meta">{{ it.code }} · {{ it.unit }}</span>
+                    <span class="detail-item-client" *ngIf="it.client_name">{{ it.client_name }}</span>
+                  </div>
+                </div>
+                <div class="detail-item-right">
+                  <span class="detail-qty">× {{ it.quantity }}</span>
+                  <span class="detail-picked" *ngIf="it.picked">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>

@@ -1,0 +1,77 @@
+.mod-page   { padding: 36px 32px; min-height: 100vh; color: #f9fafb; }
+.mod-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+.mod-title  { font-size: 22px; font-weight: 700; margin: 0 0 4px; }
+.mod-sub    { font-size: 13px; color: #6b7280; margin: 0; }
+.accent { background: linear-gradient(90deg,#a855f7,#ec4899); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+
+.btn-train {
+  display: flex; align-items: center; gap: 8px;
+  background: linear-gradient(90deg,#a855f7,#ec4899); color: #fff;
+  font-size: 13px; font-weight: 600; border: none; padding: 10px 18px;
+  border-radius: 9px; cursor: pointer; transition: opacity .15s;
+}
+.btn-train svg { width: 15px; height: 15px; }
+.btn-train:hover:not(:disabled) { opacity: .85; }
+.btn-train:disabled { opacity: .55; cursor: not-allowed; }
+.train-spin { display: flex; align-items: center; gap: 8px; }
+
+.error-box { background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.3); color: #f87171; font-size: 13px; padding: 14px 18px; border-radius: 10px; }
+
+/* Status banner */
+.status-banner {
+  display: flex; align-items: center; gap: 16px;
+  background: #161625; border: 1px solid rgba(255,255,255,.07);
+  border-radius: 14px; padding: 20px 24px; margin-bottom: 20px;
+}
+.status-banner.ok  { border-color: rgba(74,222,128,.25); }
+.status-banner.err { border-color: rgba(248,113,113,.25); }
+.status-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.status-banner.ok  .status-icon { background: rgba(74,222,128,.12); color: #4ade80; }
+.status-banner.err .status-icon { background: rgba(248,113,113,.12); color: #f87171; }
+.status-icon svg { width: 24px; height: 24px; }
+.status-info  { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.status-title { font-size: 17px; font-weight: 700; color: #f9fafb; }
+.status-detail{ font-size: 12px; color: #6b7280; }
+.status-meta  { font-size: 12px; color: #6b7280; text-align: right; }
+.sm-row span  { color: #4b5563; }
+
+/* Metrics grid */
+.metrics-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 20px; }
+.metric-card {
+  background: #161625; border: 1px solid rgba(255,255,255,.07);
+  border-radius: 14px; padding: 22px 18px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+}
+.ring-wrap { width: 110px; height: 110px; margin-bottom: 6px; }
+.metric-ring { width: 110px; height: 110px; }
+.ring-wrap.simple { display: flex; align-items: center; justify-content: center; }
+.big-metric { font-size: 38px; font-weight: 700; color: #60a5fa; font-family: monospace; }
+.metric-name { font-size: 15px; font-weight: 700; color: #e5e7eb; }
+.metric-tag  { font-size: 12px; font-weight: 600; }
+.metric-desc { font-size: 11px; color: #6b7280; line-height: 1.3; }
+
+/* Panel operativo */
+.panel        { background: #161625; border: 1px solid rgba(255,255,255,.07); border-radius: 14px; overflow: hidden; margin-bottom: 20px; }
+.panel-header { padding: 14px 20px; border-bottom: 1px solid rgba(255,255,255,.06); }
+.panel-title  { font-size: 14px; font-weight: 600; color: #e5e7eb; }
+.op-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; padding: 20px; }
+.op-card { background: #0d0d1a; border-radius: 10px; padding: 16px; text-align: center; border: 1px solid rgba(255,255,255,.05); }
+.op-val  { display: block; font-size: 26px; font-weight: 700; color: #f9fafb; }
+.op-val.green { color: #4ade80; }
+.op-val.warn  { color: #fbbf24; }
+.op-lbl  { display: block; font-size: 11px; color: #6b7280; margin-top: 4px; text-transform: uppercase; letter-spacing: .4px; }
+
+/* Train status */
+.train-status {
+  display: flex; align-items: center; gap: 10px;
+  background: #161625; border: 1px solid rgba(255,255,255,.07);
+  border-radius: 12px; padding: 14px 18px; font-size: 13px; color: #9ca3af;
+}
+.ts-dot { width: 9px; height: 9px; border-radius: 50%; background: #4b5563; }
+.ts-dot.running { background: #fbbf24; animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.ts-err { color: #f87171; font-size: 12px; }
+
+.loading-box { display: flex; align-items: center; gap: 12px; padding: 48px; color: #6b7280; font-size: 13px; }
+.spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.15); border-top-color: #a855f7; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

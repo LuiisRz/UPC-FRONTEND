@@ -1,0 +1,25 @@
+/* ===== RESET & BASE ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 14px;
+  background: #f0f2f5;
+  color: #333;
+}
+
+a { text-decoration: none; color: inherit; }
+
+button { cursor: pointer; }
+
+/* ===== CSS VARIABLES ===== */
+:root {
+  --primary:   #003087;
+  --accent:    #e8000d;
+  --sidebar-w: 200px;
+  --header-h:  56px;
+  --white:     #ffffff;
+  --light-bg:  #f0f2f5;
+  --border:    #dce1e9;
+  --text-muted:#6b7280;
+}

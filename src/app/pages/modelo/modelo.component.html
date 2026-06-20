@@ -1,0 +1,130 @@
+<div class="mod-page">
+
+  <div class="mod-header">
+    <div>
+      <h1 class="mod-title">Validación del <span class="accent">Modelo ML</span></h1>
+      <p class="mod-sub">Métricas reales de Reinforcement Learning (PPO)</p>
+    </div>
+    <button class="btn-train" (click)="startTraining()" [disabled]="training">
+      <svg *ngIf="!training" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
+      <span *ngIf="!training">Reentrenar modelo</span>
+      <span *ngIf="training" class="train-spin"><span class="spinner"></span> Entrenando...</span>
+    </button>
+  </div>
+
+  <div class="error-box" *ngIf="error">{{ error }}</div>
+
+  <div *ngIf="data && !error">
+
+    <!-- Estado del modelo -->
+    <div class="status-banner" [class.ok]="data.model_loaded" [class.err]="!data.model_loaded">
+      <div class="status-icon">
+        <svg *ngIf="data.model_loaded" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        <svg *ngIf="!data.model_loaded" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      </div>
+      <div class="status-info">
+        <span class="status-title">{{ data.validation_status | titlecase }}</span>
+        <span class="status-detail">{{ data.algorithm }} · {{ data.framework }}</span>
+      </div>
+      <div class="status-meta">
+        <span class="sm-row"><span>Entrenado:</span> {{ formatDate(data.trained_at) }}</span>
+        <span class="sm-row" *ngIf="m.n_episodes"><span>Evaluado sobre:</span> {{ m.n_episodes }} episodios</span>
+      </div>
+    </div>
+
+    <!-- Métricas principales de RL -->
+    <div class="metrics-grid">
+      <!-- Tasa de éxito -->
+      <div class="metric-card">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 100 100" class="metric-ring">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="8"/>
+            <circle cx="50" cy="50" r="40" fill="none" [attr.stroke]="pctColor(m.success_rate)" stroke-width="8" stroke-linecap="round"
+                    stroke-dasharray="251.3" [attr.stroke-dashoffset]="ringOffset(m.success_rate)" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .6s ease"/>
+            <text x="50" y="54" text-anchor="middle" fill="#f9fafb" font-size="20" font-weight="700" font-family="monospace">{{ pct(m.success_rate) }}%</text>
+          </svg>
+        </div>
+        <span class="metric-name">Tasa de Éxito</span>
+        <span class="metric-tag" [style.color]="pctColor(m.success_rate)">{{ pctLabel(m.success_rate) }}</span>
+        <span class="metric-desc">Episodios que completan la ruta hasta despacho</span>
+      </div>
+
+      <!-- Optimalidad de ruta -->
+      <div class="metric-card">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 100 100" class="metric-ring">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="8"/>
+            <circle cx="50" cy="50" r="40" fill="none" [attr.stroke]="pctColor(m.route_optimality)" stroke-width="8" stroke-linecap="round"
+                    stroke-dasharray="251.3" [attr.stroke-dashoffset]="ringOffset(m.route_optimality)" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .6s ease"/>
+            <text x="50" y="54" text-anchor="middle" fill="#f9fafb" font-size="20" font-weight="700" font-family="monospace">{{ pct(m.route_optimality) }}%</text>
+          </svg>
+        </div>
+        <span class="metric-name">Optimalidad de Ruta</span>
+        <span class="metric-tag" [style.color]="pctColor(m.route_optimality)">{{ pctLabel(m.route_optimality) }}</span>
+        <span class="metric-desc">Cercanía a la ruta óptima (vecino más cercano)</span>
+      </div>
+
+      <!-- Reward promedio -->
+      <div class="metric-card">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 100 100" class="metric-ring">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="8"/>
+            <circle cx="50" cy="50" r="40" fill="none" [attr.stroke]="rewardColor()" stroke-width="8" stroke-linecap="round"
+                    stroke-dasharray="251.3" [attr.stroke-dashoffset]="251.3 - 251.3 * rewardPct()/100" transform="rotate(-90 50 50)" style="transition:stroke-dashoffset .6s ease"/>
+            <text x="50" y="54" text-anchor="middle" fill="#f9fafb" font-size="18" font-weight="700" font-family="monospace">{{ m.mean_reward }}</text>
+          </svg>
+        </div>
+        <span class="metric-name">Recompensa Media</span>
+        <span class="metric-tag" [style.color]="rewardColor()">± {{ m.std_reward }}</span>
+        <span class="metric-desc">Reward promedio por episodio (mayor = mejor)</span>
+      </div>
+
+      <!-- Pasos promedio -->
+      <div class="metric-card">
+        <div class="ring-wrap simple">
+          <span class="big-metric">{{ m.avg_steps }}</span>
+        </div>
+        <span class="metric-name">Pasos Promedio</span>
+        <span class="metric-tag" style="color:#60a5fa">por episodio</span>
+        <span class="metric-desc">Decisiones que toma el agente para completar</span>
+      </div>
+    </div>
+
+    <!-- Métricas operativas -->
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Desempeño Operativo (datos reales)</span></div>
+      <div class="op-grid">
+        <div class="op-card">
+          <span class="op-val">{{ data.operational.total_routes_generated }}</span>
+          <span class="op-lbl">Rutas generadas</span>
+        </div>
+        <div class="op-card">
+          <span class="op-val green">{{ data.operational.orders_completed }}</span>
+          <span class="op-lbl">Órdenes completadas</span>
+        </div>
+        <div class="op-card">
+          <span class="op-val" [class.warn]="data.operational.total_congestion_alerts > 0">{{ data.operational.total_congestion_alerts }}</span>
+          <span class="op-lbl">Alertas de congestión</span>
+        </div>
+        <div class="op-card">
+          <span class="op-val">{{ m.avg_congestion_penalty }}</span>
+          <span class="op-lbl">Penaliz. congestión (eval)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Estado de entrenamiento -->
+    <div class="train-status" *ngIf="data.training_status?.running || data.training_status?.progress">
+      <div class="ts-dot" [class.running]="data.training_status.running"></div>
+      <span class="ts-text">
+        {{ data.training_status.running ? 'Entrenamiento en progreso... (las métricas se actualizarán al terminar)' : 'Último entrenamiento: ' + (data.training_status.progress || 'N/A') }}
+      </span>
+      <span class="ts-err" *ngIf="data.training_status.error">{{ data.training_status.error }}</span>
+    </div>
+
+  </div>
+
+  <div class="loading-box" *ngIf="loading && !data">
+    <div class="spinner"></div> Evaluando modelo...
+  </div>
+</div>

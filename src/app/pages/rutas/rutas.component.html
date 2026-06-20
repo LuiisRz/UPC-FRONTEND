@@ -1,0 +1,368 @@
+<div class="rutas-page">
+
+  <!-- Header -->
+  <div class="rutas-header">
+    <div>
+      <h1 class="rutas-title">Generación de <span class="rutas-accent">Rutas</span></h1>
+      <p class="rutas-sub">Selecciona productos del catálogo y genera rutas optimizadas con DRL</p>
+    </div>
+    <button class="btn-nueva" (click)="openPanel()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Nueva Ruta
+    </button>
+  </div>
+
+  <!-- Historial de órdenes -->
+  <div class="orders-section">
+    <div class="section-bar">
+      <span class="section-title">Historial de Rutas</span>
+      <button class="btn-icon" (click)="loadOrders()" title="Refrescar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+      </button>
+    </div>
+
+    <div class="orders-loading" *ngIf="ordersLoading">
+      <div class="skeleton" *ngFor="let x of [1,2,3]"></div>
+    </div>
+
+    <div class="orders-empty" *ngIf="!ordersLoading && orders.length === 0">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+      <p>No hay rutas generadas. Presiona "Nueva Ruta" para comenzar.</p>
+    </div>
+
+    <div class="orders-table" *ngIf="!ordersLoading && orders.length > 0">
+      <div class="table-head">
+        <span>ID</span><span>Operador</span><span>Items</span>
+        <span>Transporte</span><span>Distancia</span>
+        <span>Prioridad</span><span>Estado</span><span>Creado</span><span></span><span></span>
+      </div>
+      <div class="table-row" *ngFor="let o of orders" (click)="openOrder(o)"
+           [class.row-selected]="selectedOrder?.order_id === o.order_id">
+        <span class="cell-id">#{{ o.order_id }}</span>
+        <span class="cell-op">{{ o.operator_name ?? '—' }}</span>
+        <span class="cell-center">{{ o.total_items }}</span>
+        <span class="cell-transport">
+          <span *ngIf="o.transport_type" class="transport-chip" [attr.data-t]="o.transport_type">{{ o.transport_type }}</span>
+          <span *ngIf="!o.transport_type" class="muted">—</span>
+        </span>
+        <span class="cell-center">{{ o.total_distance ? (o.total_distance + 'u') : '—' }}</span>
+        <span>
+          <span class="priority-chip" [ngClass]="'prio-' + o.priority">{{ priorityLabel(o.priority) }}</span>
+        </span>
+        <span>
+          <span class="status-chip" [ngClass]="'status-' + o.status">{{ statusLabel(o.status) }}</span>
+        </span>
+        <span class="cell-date">{{ o.created_at | date:'dd/MM/yy HH:mm' }}</span>
+        <span class="cell-actions" (click)="$event.stopPropagation()">
+          <ng-container *ngIf="confirmDeleteId === o.order_id; else trashBtn">
+            <button class="btn-del-confirm" (click)="deleteOrder(o.order_id)">Eliminar</button>
+            <button class="btn-del-cancel"  (click)="confirmDeleteId = null">×</button>
+          </ng-container>
+          <ng-template #trashBtn>
+            <button class="btn-trash" title="Eliminar orden" (click)="confirmDeleteId = o.order_id">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+            </button>
+          </ng-template>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detalle de orden -->
+  <div class="detail-panel" *ngIf="selectedOrder">
+    <div class="detail-header">
+      <div class="detail-header-left">
+        <span class="detail-id">Orden #{{ selectedOrder.order_id }}</span>
+        <span class="priority-chip" [ngClass]="'prio-' + selectedOrder.priority">{{ priorityLabel(selectedOrder.priority) }}</span>
+        <span class="status-chip" [ngClass]="'status-' + selectedOrder.status">{{ statusLabel(selectedOrder.status) }}</span>
+        <span class="transport-chip" *ngIf="selectedOrder.transport_type"
+              [attr.data-t]="selectedOrder.transport_type">
+          {{ selectedOrder.transport_type }}
+        </span>
+      </div>
+      <button class="btn-icon" (click)="closeDetail()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="detail-loading" *ngIf="detailLoading"><div class="spinner"></div> Cargando...</div>
+
+    <div *ngIf="orderDetail && !detailLoading">
+      <div class="detail-section">
+        <span class="detail-section-title">Productos ({{ orderDetail.items.length }})</span>
+        <div class="items-mini-list">
+          <div class="item-mini" *ngFor="let it of orderDetail.items">
+            <span class="loc-badge">{{ it.aisle }}{{ it.shelf }}</span>
+            <span class="item-mini-name">{{ it.name }}</span>
+            <span class="client-tag" *ngIf="it.client_name">{{ it.client_name }}</span>
+            <span class="item-mini-qty">×{{ it.quantity }} {{ it.unit }}</span>
+            <span class="picked-chip" *ngIf="it.picked">✓</span>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-gen-existing" (click)="generateForExisting()"
+              [disabled]="generating || selectedOrder.status === 'completed'">
+        <span *ngIf="!generating">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+          {{ selectedOrder.route_id ? 'Regenerar Ruta' : 'Generar Ruta' }}
+        </span>
+        <span *ngIf="generating" class="spinner-row"><span class="spinner"></span> Calculando...</span>
+      </button>
+
+      <!-- Ruta detalle -->
+      <div class="detail-route" *ngIf="detailRoute">
+        <div class="route-mini-summary">
+          <div class="rms-card"><span class="rms-val">{{ detailRoute.summary.items_to_collect }}</span><span class="rms-label">Items</span></div>
+          <div class="rms-card"><span class="rms-val">{{ detailRoute.summary.total_distance_units }}</span><span class="rms-label">Distancia</span></div>
+          <div class="rms-card" [class.rms-alert]="detailRoute.summary.congestion_alerts > 0">
+            <span class="rms-val">{{ detailRoute.summary.congestion_alerts }}</span><span class="rms-label">Alertas</span>
+          </div>
+        </div>
+        <div class="route-timeline">
+          <div class="tl-node tl-start">
+            <div class="tl-dot tl-dot-start"></div>
+            <div class="tl-content"><span class="tl-label">INICIO</span><span class="tl-loc">Recepción</span></div>
+          </div>
+          <div class="tl-step" *ngFor="let s of pickSteps(detailRoute)" [class.tl-alert]="s.congestion_alert">
+            <div class="tl-line"></div>
+            <div class="tl-dot" [class.tl-dot-alert]="s.congestion_alert"></div>
+            <div class="tl-content">
+              <div class="tl-head"><span class="tl-step-num">Paso {{ s.step }}</span><span class="tl-dist">{{ s.distance_from_prev }}u</span><span class="tl-warn" *ngIf="s.congestion_alert">⚠</span></div>
+              <span class="tl-name">{{ s.product_name }}</span>
+              <span class="tl-loc">{{ s.location }} · ×{{ s.quantity }}</span>
+            </div>
+          </div>
+          <div class="tl-node" *ngIf="dispatchStep(detailRoute) as d">
+            <div class="tl-line"></div><div class="tl-dot tl-dot-end"></div>
+            <div class="tl-content"><span class="tl-label">FIN · {{ d.distance_from_prev }}u</span><span class="tl-loc">Despacho</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== SLIDE PANEL: NUEVA RUTA ====== -->
+  <div class="overlay" *ngIf="panelOpen" (click)="closePanel()"></div>
+  <div class="slide-panel" *ngIf="panelOpen">
+
+    <div class="sp-header">
+      <div class="sp-steps">
+        <span class="sp-step" [class.active]="step === 'products'">1 Productos</span>
+        <span class="sp-arrow">›</span>
+        <span class="sp-step" [class.active]="step === 'route'">2 Ruta</span>
+      </div>
+      <button class="btn-icon" (click)="closePanel()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <!-- PASO 1: Selección de productos -->
+    <ng-container *ngIf="step === 'products'">
+      <div class="sp-body">
+
+        <!-- Prioridad -->
+        <div class="prio-section">
+          <span class="prio-section-label">Prioridad de la orden</span>
+          <div class="prio-cards">
+            <button *ngFor="let p of priorities" class="prio-card"
+                    [class.prio-card-active]="priority === p.value"
+                    [attr.data-prio]="p.value"
+                    (click)="priority = p.value; onPriorityChange()">
+              <span class="prio-card-dot"></span>
+              <span class="prio-card-label">{{ p.label }}</span>
+              <span class="prio-card-desc">
+                {{ p.value === 'alta' ? 'Despacho inmediato' : p.value === 'media' ? 'Tiempo estándar' : 'Sin urgencia' }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Transporte sugerido -->
+        <div class="transport-display" *ngIf="transport">
+          <div class="transport-svg-icon" [attr.data-t]="transport.transport_type">
+            <!-- Caminando -->
+            <svg *ngIf="transport.transport_type === 'Caminando'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="4" r="1.5"/><path d="M9 8.5l-2 5h3l1 5"/><path d="M12 8.5l2 3-3 2"/><path d="M15 13.5l2 5"/>
+            </svg>
+            <!-- Carrito -->
+            <svg *ngIf="transport.transport_type === 'Carrito'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/>
+            </svg>
+            <!-- Transpaleta -->
+            <svg *ngIf="transport.transport_type === 'Transpaleta'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="16" height="5" rx="1"/><path d="M2 8v9a1 1 0 001 1h1"/><path d="M18 8v5"/><path d="M18 13h3v4"/><circle cx="5" cy="19" r="2"/><circle cx="18" cy="19" r="2"/>
+            </svg>
+            <!-- Montacargas -->
+            <svg *ngIf="transport.transport_type === 'Montacargas'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="7" width="12" height="13" rx="1"/><path d="M14 10l5-3v10l-5-3"/><rect x="4" y="3" width="6" height="4"/><circle cx="5" cy="21" r="1"/><circle cx="13" cy="21" r="1"/>
+            </svg>
+          </div>
+          <div class="transport-info">
+            <span class="transport-name">{{ transport.transport_type }}</span>
+            <span class="transport-desc">{{ transport.speed_ms }} m/s · {{ totalUnits }} unidad(es) · prioridad {{ priorityLabel(priority) }}</span>
+          </div>
+        </div>
+
+        <!-- Filtros -->
+        <div class="filters-row">
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input class="search-input" [(ngModel)]="searchQuery"
+                   (ngModelChange)="onSearch()"
+                   placeholder="Buscar por nombre o código..." />
+            <span class="search-spinner" *ngIf="searching"></span>
+          </div>
+          <select class="client-filter" [(ngModel)]="selectedClientId" (ngModelChange)="onClientFilter()">
+            <option [ngValue]="undefined">Todos los clientes</option>
+            <option *ngFor="let c of clients" [ngValue]="c.id">{{ c.name }}</option>
+          </select>
+        </div>
+
+        <!-- Carrito -->
+        <div class="cart-bar" *ngIf="cart.length > 0">
+          <span class="cart-count">{{ cart.length }} seleccionados</span>
+          <div class="cart-chips">
+            <div class="cart-chip" *ngFor="let c of cart; let i = index">
+              <span class="chip-loc">{{ c.product.aisle }}{{ c.product.shelf }}</span>
+              <div class="chip-info">
+                <span class="chip-name">{{ c.product.name }}</span>
+                <span class="chip-client" *ngIf="c.product.client_name">{{ c.product.client_name }}</span>
+              </div>
+              <input type="number" class="chip-qty" [(ngModel)]="c.quantity"
+                     min="1" max="99" (ngModelChange)="updateTransport()" />
+              <button class="chip-rm" (click)="removeFromCart(i)">×</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Catálogo con paginación -->
+        <div class="catalog-header">
+          <span class="catalog-count">{{ totalProducts }} producto(s)</span>
+          <span class="page-info">Página {{ currentPage }} de {{ totalPages }}</span>
+        </div>
+
+        <div class="catalog-grid">
+          <div class="prod-card" *ngFor="let p of products"
+               [class.prod-card-selected]="inCart(p.id)"
+               [class.prod-card-empty]="p.stock === 0"
+               (click)="p.stock > 0 && addToCart(p)">
+            <div class="prod-card-inner">
+              <div class="prod-card-top">
+                <span class="prod-aisle">{{ p.aisle }}{{ p.shelf }}</span>
+                <span class="prod-check" *ngIf="inCart(p.id)">✓</span>
+              </div>
+              <span class="prod-name">{{ p.name }}</span>
+              <span class="prod-code">{{ p.code }} · {{ p.unit }}</span>
+              <span class="prod-client">{{ p.client_name }}</span>
+            </div>
+            <div class="prod-stock-col" [class.stock-low]="p.stock > 0 && p.stock <= 5" [class.stock-zero]="p.stock === 0">
+              <span class="prod-stock-num">{{ p.stock }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="catalog-empty" *ngIf="products.length === 0 && !searching">
+          No se encontraron productos
+        </div>
+
+        <!-- Paginación -->
+        <div class="pagination" *ngIf="totalPages > 1">
+          <button class="page-btn" (click)="prevPage()" [disabled]="currentPage === 1">‹</button>
+          <button class="page-btn" *ngFor="let n of pageNumbers"
+                  [class.page-btn-active]="n === currentPage"
+                  (click)="goToPage(n)">{{ n }}</button>
+          <button class="page-btn" (click)="nextPage()" [disabled]="currentPage === totalPages">›</button>
+        </div>
+
+      </div>
+
+      <div class="sp-footer">
+        <span class="footer-count">{{ cart.length }} producto(s) · {{ totalUnits }} unidades · <span class="prio-inline prio-{{ priority }}">{{ priorityLabel(priority) }}</span></span>
+        <button class="btn-generate" (click)="generateRoute()"
+                [disabled]="cart.length === 0 || generating">
+          <span *ngIf="!generating">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+            Generar Ruta DRL
+          </span>
+          <span *ngIf="generating" class="spinner-row"><span class="spinner"></span> Calculando...</span>
+        </button>
+      </div>
+      <div class="gen-error" *ngIf="genError">⚠ {{ genError }}</div>
+    </ng-container>
+
+    <!-- PASO 2: Resultado -->
+    <ng-container *ngIf="step === 'route' && routeResult">
+      <div class="sp-body sp-route">
+
+        <div class="route-summary-grid">
+          <div class="rs-card"><span class="rs-val">{{ routeResult.summary.items_to_collect }}</span><span class="rs-label">Productos</span></div>
+          <div class="rs-card"><span class="rs-val">{{ routeResult.summary.steps_in_route }}</span><span class="rs-label">Pasos</span></div>
+          <div class="rs-card"><span class="rs-val">{{ routeResult.summary.total_distance_units }}</span><span class="rs-label">Distancia</span></div>
+          <div class="rs-card" [class.rs-alert]="routeResult.summary.congestion_alerts > 0">
+            <span class="rs-val">{{ routeResult.summary.congestion_alerts }}</span><span class="rs-label">Alertas</span>
+          </div>
+        </div>
+
+        <!-- Transporte y prioridad del resultado -->
+        <div class="result-meta" *ngIf="savedTransport">
+          <div class="result-row">
+            <div class="result-transport">
+              <div class="transport-svg-icon" [attr.data-t]="savedTransport.transport_type">
+                <svg *ngIf="savedTransport.transport_type === 'Caminando'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="4" r="1.5"/><path d="M9 8.5l-2 5h3l1 5"/><path d="M12 8.5l2 3-3 2"/><path d="M15 13.5l2 5"/></svg>
+                <svg *ngIf="savedTransport.transport_type === 'Carrito'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+                <svg *ngIf="savedTransport.transport_type === 'Transpaleta'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="3" width="16" height="5" rx="1"/><path d="M2 8v9a1 1 0 001 1h1"/><path d="M18 8v5"/><path d="M18 13h3v4"/><circle cx="5" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg>
+                <svg *ngIf="savedTransport.transport_type === 'Montacargas'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="7" width="12" height="13" rx="1"/><path d="M14 10l5-3v10l-5-3"/><rect x="4" y="3" width="6" height="4"/><circle cx="5" cy="21" r="1"/><circle cx="13" cy="21" r="1"/></svg>
+              </div>
+              <div class="transport-info">
+                <span class="transport-name">{{ savedTransport.transport_type }}</span>
+                <span class="transport-desc">{{ savedTransport.speed_ms }} m/s</span>
+              </div>
+            </div>
+            <span class="priority-chip prio-{{ priority }}">{{ priorityLabel(priority) }}</span>
+          </div>
+          <span class="saved-badge" *ngIf="savedOrderId">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Orden #{{ savedOrderId }} guardada
+          </span>
+        </div>
+
+        <div class="warn-list" *ngIf="routeResult.congestion_warnings.length > 0">
+          <div class="warn-item" *ngFor="let w of routeResult.congestion_warnings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Paso {{ w.step }} · Pasillo {{ w.aisle }}: {{ w.suggestion }}
+          </div>
+        </div>
+
+        <div class="route-timeline">
+          <div class="tl-node tl-start">
+            <div class="tl-dot tl-dot-start"></div>
+            <div class="tl-content"><span class="tl-label">INICIO</span><span class="tl-loc">Recepción de Pedido</span></div>
+          </div>
+          <div class="tl-step" *ngFor="let s of pickSteps(routeResult)" [class.tl-alert]="s.congestion_alert">
+            <div class="tl-line"></div>
+            <div class="tl-dot" [class.tl-dot-alert]="s.congestion_alert"></div>
+            <div class="tl-content">
+              <div class="tl-head">
+                <span class="tl-step-num">Paso {{ s.step }}</span>
+                <span class="tl-dist">{{ s.distance_from_prev }}u</span>
+                <span class="tl-warn" *ngIf="s.congestion_alert">⚠ Congestión</span>
+              </div>
+              <span class="tl-name">{{ s.product_name }}</span>
+              <span class="tl-loc">{{ s.location }} · ×{{ s.quantity }}</span>
+            </div>
+          </div>
+          <div class="tl-node" *ngIf="dispatchStep(routeResult) as d">
+            <div class="tl-line"></div><div class="tl-dot tl-dot-end"></div>
+            <div class="tl-content"><span class="tl-label">FIN · {{ d.distance_from_prev }}u</span><span class="tl-loc">Zona de Despacho</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="sp-footer">
+        <button class="btn-back" (click)="step = 'products'">← Volver</button>
+        <button class="btn-done" (click)="closePanel()">Listo</button>
+      </div>
+    </ng-container>
+  </div>
+
+</div>

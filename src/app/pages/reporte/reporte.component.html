@@ -1,0 +1,168 @@
+<div class="rep-page">
+
+  <div class="rep-header">
+    <div>
+      <h1 class="rep-title">Reporte de <span class="accent">Productividad</span></h1>
+      <p class="rep-sub">Métricas diarias del almacén · comparativo y tendencias</p>
+    </div>
+    <div class="header-actions">
+      <div class="range-group">
+        <span class="range-label">Rango:</span>
+        <button class="range-btn" [class.range-active]="rangeDays===7"  (click)="rangeDays=7;  load()">7 días</button>
+        <button class="range-btn" [class.range-active]="rangeDays===14" (click)="rangeDays=14; load()">14 días</button>
+        <button class="range-btn" [class.range-active]="rangeDays===30" (click)="rangeDays=30; load()">30 días</button>
+      </div>
+      <button class="btn-export" (click)="exportCsv()" [disabled]="loading || days.length === 0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Exportar CSV
+      </button>
+    </div>
+  </div>
+
+  <div class="error-box" *ngIf="error">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    {{ error }}
+  </div>
+
+  <div *ngIf="!error">
+
+    <!-- ── Resumen del periodo ── -->
+    <div class="period-stats">
+      <div class="ps-card">
+        <span class="ps-val">{{ periodTotal }}</span>
+        <span class="ps-lbl">Órdenes totales</span>
+        <span class="ps-range">últimos {{ rangeDays }} días</span>
+      </div>
+      <div class="ps-card ps-green">
+        <span class="ps-val">{{ periodCompleted }}</span>
+        <span class="ps-lbl">Completadas</span>
+        <span class="ps-range">tasa: {{ periodCompRate }}%</span>
+      </div>
+      <div class="ps-card">
+        <span class="ps-val">{{ periodItems }}</span>
+        <span class="ps-lbl">Items recolectados</span>
+        <span class="ps-range">en el periodo</span>
+      </div>
+      <div class="ps-card ps-warn" *ngIf="worstAisle">
+        <span class="ps-val">Pasillo {{ worstAisle.aisle }}</span>
+        <span class="ps-lbl">Mayor congestión</span>
+        <span class="ps-range">{{ worstAisle.alert_count }} alertas</span>
+      </div>
+    </div>
+
+    <!-- ── Comparativo hoy vs ayer ── -->
+    <div class="compare-row" *ngIf="today && yesterday">
+      <div class="compare-card" *ngFor="let m of [
+        {label:'Órdenes completadas', key:'completed',    icon:'check'},
+        {label:'Tasa de completación', key:'completion_rate', icon:'pct', suffix:'%'},
+        {label:'Items recolectados',  key:'total_items_picked', icon:'box'},
+        {label:'Prom. distancia',     key:'avg_distance', icon:'route', suffix:'u'}
+      ]">
+        <span class="cmp-label">{{ m.label }}</span>
+        <div class="cmp-values">
+          <div class="cmp-today">
+            <span class="cmp-val">{{ $any(today!)[m.key] }}{{ m.suffix ?? '' }}</span>
+            <span class="cmp-day">Hoy</span>
+          </div>
+          <div class="cmp-arrow" [class.up]="diff(m.key) > 0" [class.down]="diff(m.key) < 0">
+            <svg *ngIf="diff(m.key) > 0"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+            <svg *ngIf="diff(m.key) < 0"  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+            <svg *ngIf="diff(m.key) === 0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>{{ diffPct(m.key) > 0 ? '+' : '' }}{{ diffPct(m.key) }}%</span>
+          </div>
+          <div class="cmp-yesterday">
+            <span class="cmp-val muted">{{ $any(yesterday!)[m.key] }}{{ m.suffix ?? '' }}</span>
+            <span class="cmp-day">Ayer</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Tabla de días ── -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Detalle por Día</span>
+        <span class="panel-range">{{ rangeDays }} días</span>
+      </div>
+
+      <div class="loading-rows" *ngIf="loading">
+        <div class="skeleton" *ngFor="let x of [1,2,3,4,5]"></div>
+      </div>
+
+      <div class="empty-state" *ngIf="!loading && days.length === 0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <p>Sin datos para el periodo seleccionado</p>
+      </div>
+
+      <div class="day-table" *ngIf="!loading && days.length > 0">
+        <div class="day-head">
+          <span>Fecha</span>
+          <span class="center">Total</span>
+          <span class="center">Completadas</span>
+          <span class="center">Tasa</span>
+          <span class="center">Alta / Media / Baja</span>
+          <span class="center">Prom. Items</span>
+          <span class="center">Prom. Dist.</span>
+          <span class="center">Items totales</span>
+          <span class="center">Operarios</span>
+        </div>
+
+        <div class="day-row" *ngFor="let d of days; let first = first" [class.day-today]="first">
+          <span class="day-label">
+            {{ formatDay(d.day) }}
+            <span class="today-tag" *ngIf="first">hoy</span>
+          </span>
+          <span class="center num">{{ d.total_orders }}</span>
+          <span class="center num green">{{ d.completed }}</span>
+          <span class="center">
+            <span class="rate-pill" [class.rate-ok]="d.completion_rate>=80" [class.rate-warn]="d.completion_rate>=50 && d.completion_rate<80" [class.rate-bad]="d.completion_rate<50">
+              {{ d.completion_rate }}%
+            </span>
+          </span>
+          <span class="center prio-dist">
+            <span class="pd alta">{{ d.priority_alta }}</span>
+            <span class="pd-sep">/</span>
+            <span class="pd media">{{ d.priority_media }}</span>
+            <span class="pd-sep">/</span>
+            <span class="pd baja">{{ d.priority_baja }}</span>
+          </span>
+          <span class="center num">{{ d.avg_items }}</span>
+          <span class="center num">{{ d.avg_distance }}<small>u</small></span>
+          <span class="center num">{{ d.total_items_picked }}</span>
+          <span class="center num">{{ d.unique_operators }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Congestión por pasillo ── -->
+    <div class="panel" *ngIf="congestion.length > 0">
+      <div class="panel-header">
+        <span class="panel-title">Congestión por Pasillo</span>
+        <span class="panel-range">últimos {{ rangeDays }} días</span>
+      </div>
+      <div class="cong-grid">
+        <div class="cong-card" *ngFor="let c of congestion" [class]="'cong-' + congestionLevel(c.avg_congestion)">
+          <div class="cong-aisle">Pasillo {{ c.aisle }}</div>
+          <div class="cong-metrics">
+            <div class="cong-metric">
+              <span class="cong-val">{{ c.alert_count }}</span>
+              <span class="cong-lbl">Alertas</span>
+            </div>
+            <div class="cong-metric">
+              <span class="cong-val">{{ (c.avg_congestion | number:'1.1-1') }}</span>
+              <span class="cong-lbl">Prom. ops.</span>
+            </div>
+            <div class="cong-metric">
+              <span class="cong-val">{{ c.max_congestion }}</span>
+              <span class="cong-lbl">Máx. ops.</span>
+            </div>
+          </div>
+          <div class="cong-bar-wrap">
+            <div class="cong-bar" [style.width.%]="(c.avg_congestion / 3) * 100"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>

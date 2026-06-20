@@ -1,0 +1,196 @@
+<div class="ar-page">
+
+  <div class="ar-header">
+    <div>
+      <h1 class="ar-title">Asignar <span class="ar-accent">Rutas</span></h1>
+      <p class="ar-sub">Rutas pendientes ordenadas por prioridad · Asigna operadores disponibles</p>
+    </div>
+    <button class="btn-refresh" (click)="loadOrders()" title="Refrescar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+    </button>
+  </div>
+
+  <div class="ar-layout">
+
+    <!-- ── COLUMNA IZQUIERDA: Rutas ── -->
+    <div class="col-routes">
+
+      <!-- Éxito asignación -->
+      <div class="assign-success" *ngIf="assignSuccess">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        {{ assignSuccess }}
+      </div>
+
+      <!-- Loading -->
+      <div class="panel" *ngIf="ordersLoading">
+        <div class="skeleton-list">
+          <div class="skeleton" *ngFor="let x of [1,2,3]"></div>
+        </div>
+      </div>
+
+      <!-- Vacío -->
+      <div class="panel routes-empty" *ngIf="!ordersLoading && orders.length === 0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+        <p>No hay rutas pendientes</p>
+        <span>Todas las órdenes están completadas o canceladas</span>
+      </div>
+
+      <!-- Lista de rutas -->
+      <div class="routes-list" *ngIf="!ordersLoading && orders.length > 0">
+        <div class="route-card" *ngFor="let o of orders"
+             [class.route-selected]="selectedOrderId === o.order_id"
+             [attr.data-prio]="o.priority"
+             (click)="selectOrder(o)">
+
+          <!-- Barra lateral de prioridad -->
+          <div class="prio-bar" [attr.data-prio]="o.priority"></div>
+
+          <div class="route-card-body">
+            <!-- Fila superior -->
+            <div class="route-card-top">
+              <div class="route-id-group">
+                <span class="route-id">#{{ o.order_id }}</span>
+                <span class="prio-chip" [attr.data-prio]="o.priority">{{ priorityLabel(o.priority) }}</span>
+                <span class="status-chip" [ngClass]="'status-' + o.status">{{ statusLabel(o.status) }}</span>
+              </div>
+              <span class="route-date">{{ o.created_at | date:'dd/MM HH:mm' }}</span>
+            </div>
+
+            <!-- Métricas -->
+            <div class="route-metrics">
+              <div class="metric">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 7H4a2 2 0 00-2 2v6a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><circle cx="12" cy="12" r="2"/></svg>
+                <span>{{ o.total_items }} items</span>
+              </div>
+              <div class="metric" *ngIf="o.total_distance">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h18M3 6l9-3 9 3M3 18l9 3 9-3"/></svg>
+                <span>{{ o.total_distance }}u</span>
+              </div>
+              <div class="metric" *ngIf="o.transport_type">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="16" height="10" rx="1"/><path d="M18 12l3-2v7l-3-2"/></svg>
+                <span class="transport-chip" [attr.data-t]="o.transport_type">{{ o.transport_type }}</span>
+              </div>
+              <div class="metric" *ngIf="o.congestion_alerts && o.congestion_alerts > 0">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span class="alert-text">{{ o.congestion_alerts }} alertas</span>
+              </div>
+            </div>
+
+            <!-- Operador actual -->
+            <div class="route-operator" *ngIf="o.operator_name">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a7.5 7.5 0 0113 0"/></svg>
+              <span>{{ o.operator_name }}</span>
+            </div>
+            <div class="route-operator no-op" *ngIf="!o.operator_name">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a7.5 7.5 0 0113 0"/></svg>
+              <span>Sin operador asignado</span>
+            </div>
+
+            <!-- Panel de asignación (expandible) -->
+            <div class="assign-panel" *ngIf="selectedOrderId === o.order_id" (click)="$event.stopPropagation()">
+
+              <!-- Aviso de congestión antes de asignar -->
+              <div class="cong-warn" *ngIf="congestionCheck?.has_congestion"
+                   [class.cong-crit]="congestionCheck.warnings[0].level === 'critical'">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <div class="cw-body">
+                  <span class="cw-title" *ngFor="let w of congestionCheck.warnings">
+                    Pasillo {{ w.aisle }}: {{ w.current }}/{{ w.max }} operarios{{ w.level === 'critical' ? ' (lleno)' : ' (casi lleno)' }}
+                  </span>
+                  <span class="cw-hint">Asignar ahora puede generar congestión. Considera esperar o asignar otra orden.</span>
+                </div>
+              </div>
+              <div class="cong-ok" *ngIf="congestionCheck && !congestionCheck.has_congestion">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                Pasillo {{ congestionCheck.main_aisle }} disponible · sin congestión
+              </div>
+
+              <div class="assign-row">
+                <select class="assign-select" [(ngModel)]="assignBadge">
+                  <option value="">— Seleccionar operario —</option>
+                  <option *ngFor="let op of availableOps" [value]="op.badge">
+                    {{ op.name }}{{ op.current_aisle ? ' · Pasillo ' + op.current_aisle : '' }}
+                  </option>
+                  <option value="" disabled *ngIf="availableOps.length === 0">Sin operarios disponibles</option>
+                </select>
+                <button class="btn-assign" (click)="assignOperator(o)"
+                        [disabled]="!assignBadge || assigningId === o.order_id">
+                  <span *ngIf="assigningId !== o.order_id">Asignar</span>
+                  <span *ngIf="assigningId === o.order_id" class="spinner"></span>
+                </button>
+              </div>
+              <div class="assign-error" *ngIf="assignError">{{ assignError }}</div>
+              <button class="btn-complete" *ngIf="o.status === 'in_progress'"
+                      (click)="completeOrder(o)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                Marcar como completada
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── COLUMNA DERECHA: Operadores ── -->
+    <div class="col-ops">
+
+      <!-- Registro -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Registrar Operador</span>
+        </div>
+        <div class="form-body">
+          <div class="field">
+            <label>Identificador</label>
+            <input [(ngModel)]="form.badge" placeholder="ej. op-001" />
+          </div>
+          <div class="field">
+            <label>Nombre completo</label>
+            <input [(ngModel)]="form.name" placeholder="ej. Juan Pérez" />
+          </div>
+          <div class="success-msg" *ngIf="regSuccess">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            {{ regSuccess }}
+          </div>
+          <div class="error-msg" *ngIf="regError">{{ regError }}</div>
+          <button class="btn-register" (click)="registerOperator()"
+                  [disabled]="regLoading || !form.badge.trim() || !form.name.trim()">
+            <span *ngIf="!regLoading">Registrar</span>
+            <span *ngIf="regLoading" class="spinner"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Lista de operadores -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Operadores Activos</span>
+          <span class="badge-count">{{ operators.length }}</span>
+        </div>
+
+        <div class="op-empty" *ngIf="operators.length === 0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a7.5 7.5 0 0113 0"/></svg>
+          <p>No hay operadores registrados</p>
+        </div>
+
+        <div class="op-list" *ngIf="operators.length > 0">
+          <div class="op-row" *ngFor="let op of operators">
+            <div class="op-avatar" [attr.data-status]="op.status">{{ initials(op.name) }}</div>
+            <div class="op-info">
+              <span class="op-name">{{ op.name }}</span>
+              <span class="op-meta">{{ op.badge }}{{ op.current_aisle ? ' · Pasillo ' + op.current_aisle : '' }}</span>
+            </div>
+            <span class="op-status-chip" [attr.data-status]="op.status">
+              {{ opStatusLabel(op.status) }}
+            </span>
+            <button class="btn-remove" [disabled]="op.status === 'picking'"
+                    (click)="removeOperator(op)" title="Dar de baja">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>

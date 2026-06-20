@@ -1,0 +1,43 @@
+﻿<div class="login-page">
+  <div class="login-card">
+
+    <div class="login-brand">
+      <img class="login-logo" src="https://itsanet.com/wp-content/uploads/2024/10/Group-481539.png" alt="ItsaNET Logo" />
+    </div>
+    <p class="login-sub"></p>
+
+    <form (ngSubmit)="onSubmit()" #f="ngForm">
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input
+          id="username"
+          type="text"
+          [(ngModel)]="username"
+          name="username"
+          required
+          autocomplete="username"
+          placeholder="usuario"
+        />
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          [(ngModel)]="password"
+          name="password"
+          required
+          autocomplete="current-password"
+          placeholder="••••••••"
+        />
+      </div>
+      <div class="login-error" *ngIf="error">{{ error }}</div>
+      <button type="submit" class="btn-login" [disabled]="loading || !f.valid">
+        <span *ngIf="!loading">Sign In</span>
+        <span *ngIf="loading" class="spinner"></span>
+      </button>
+    </form>
+
+    <p class="login-hint">Admin: admin / admin123 &nbsp;·&nbsp; Operario: ingresa tu badge</p>
+  </div>
+</div>

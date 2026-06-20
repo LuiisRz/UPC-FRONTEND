@@ -1,0 +1,172 @@
+<div class="almacen-page">
+
+  <!-- Header -->
+  <div class="almacen-header">
+    <div>
+      <h1 class="almacen-title">Plano del <span class="accent">Almacén</span></h1>
+      <p class="almacen-sub">Seguimiento en tiempo real · actualiza cada 10s</p>
+    </div>
+    <div class="header-right">
+      <span class="update-chip" *ngIf="lastUpdate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        {{ lastUpdate }}
+      </span>
+      <button class="btn-refresh" (click)="loadOperators()" title="Refrescar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="almacen-layout">
+
+    <!-- ── Plano (Canvas) ── -->
+    <div class="canvas-panel">
+
+      <!-- Controles de capas -->
+      <div class="layer-controls">
+        <span class="layer-label">Capas:</span>
+        <button class="layer-btn" [class.layer-on]="showRacks"   (click)="toggle('racks')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M16 7V5a2 2 0 00-4 0v2M8 7V5a2 2 0 014 0"/></svg>
+          Racks
+        </button>
+        <button class="layer-btn" [class.layer-on]="showOps"    (click)="toggle('ops')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a7.5 7.5 0 0113 0"/></svg>
+          Operarios
+        </button>
+        <button class="layer-btn" [class.layer-on]="showHeatmap"(click)="toggle('heatmap')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/><circle cx="12" cy="12" r="4"/></svg>
+          Congestión
+        </button>
+        <button class="layer-btn" [class.layer-on]="showProducts" (click)="toggle('products')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          Productos
+        </button>
+      </div>
+
+      <!-- Canvas -->
+      <div class="canvas-wrap">
+        <div class="canvas-loading" *ngIf="loading">
+          <div class="spinner"></div>
+          <span>Cargando plano...</span>
+        </div>
+        <div class="canvas-error" *ngIf="error">{{ error }}</div>
+        <canvas #warehouseCanvas
+                (mousemove)="onMouseMove($event)"
+                (mouseleave)="onMouseLeave()">
+        </canvas>
+      </div>
+
+      <!-- Leyenda -->
+      <div class="legend">
+        <div class="legend-item"><span class="leg-dot" style="background:#4ade80"></span>Operario disponible</div>
+        <div class="legend-item"><span class="leg-dot" style="background:#fbbf24"></span>En picking</div>
+        <div class="legend-sep"></div>
+        <div class="legend-item"><span class="leg-slot" style="background:rgba(251,191,36,0.18);border-color:#fbbf24"></span>Estante activo</div>
+        <div class="legend-item"><span class="leg-slot" style="background:#141824;border-color:rgba(194,65,12,0.45)"></span>Con producto</div>
+        <div class="legend-item"><span class="leg-slot" style="background:#111420;border-color:rgba(194,65,12,0.2)"></span>Vacío</div>
+        <div class="legend-sep"></div>
+        <div class="legend-item" style="color:#a855f7;font-size:11px">● Hover sobre estante para ver productos</div>
+      </div>
+    </div>
+
+    <!-- ── Sidebar de operarios ── -->
+    <div class="ops-sidebar">
+
+      <!-- Resumen -->
+      <div class="summary-cards">
+        <div class="sum-card">
+          <span class="sum-val" style="color:#fbbf24">{{ pickingCount }}</span>
+          <span class="sum-lbl">En picking</span>
+        </div>
+        <div class="sum-card">
+          <span class="sum-val" style="color:#4ade80">{{ availableCount }}</span>
+          <span class="sum-lbl">Disponibles</span>
+        </div>
+        <div class="sum-card">
+          <span class="sum-val" style="color:#f9fafb">{{ operators.length }}</span>
+          <span class="sum-lbl">Total</span>
+        </div>
+      </div>
+
+      <!-- Lista de operarios -->
+      <div class="ops-panel">
+        <div class="ops-panel-title">Operarios activos</div>
+
+        <div class="ops-empty" *ngIf="!loading && operators.length === 0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a7.5 7.5 0 0113 0"/></svg>
+          <p>No hay operarios registrados</p>
+        </div>
+
+        <div class="op-card" *ngFor="let op of operators">
+          <div class="op-card-top">
+            <div class="op-avatar" [attr.data-status]="op.status">
+              {{ op.name.slice(0,2).toUpperCase() }}
+            </div>
+            <div class="op-card-info">
+              <span class="op-card-name">{{ op.name }}</span>
+              <span class="op-card-badge">{{ op.badge }}</span>
+            </div>
+            <span class="op-status-pill" [attr.data-status]="op.status">
+              {{ statusLabel(op.status) }}
+            </span>
+          </div>
+
+          <!-- Detalle si está en picking -->
+          <div class="op-picking-detail" *ngIf="op.status === 'picking' && op.order_id">
+            <div class="picking-row">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l19-9-9 19-2-8-8-2z"/></svg>
+              <span>Orden #{{ op.order_id }}</span>
+              <span class="prio-mini" [attr.data-prio]="op.priority">{{ priorityLabel(op.priority ?? '') }}</span>
+            </div>
+            <div class="picking-row" *ngIf="op.step_location">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <span>{{ op.step_location }}</span>
+            </div>
+          </div>
+
+          <!-- Última ubicación GPS -->
+          <div class="op-gps" *ngIf="op.last_seen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+            hace {{ timeSince(op.last_seen) }}
+            <span *ngIf="op.current_aisle"> · Pasillo {{ op.current_aisle }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tooltip al hover sobre un slot con productos -->
+  <div class="op-tooltip slot-tooltip" *ngIf="hoveredSlot && !hoveredOp"
+       [style.left.px]="tooltipX" [style.top.px]="tooltipY">
+    <div class="tooltip-name">
+      Pasillo {{ hoveredSlot.aisle }} · Estante {{ hoveredSlot.shelf }}
+    </div>
+    <div class="slot-product" *ngFor="let p of hoveredSlot.products">
+      <span class="slot-product-name">{{ p.name }}</span>
+      <span class="slot-product-meta">{{ p.code }} · {{ p.client_name }}</span>
+    </div>
+  </div>
+
+  <!-- Tooltip al hover sobre operario en el canvas -->
+  <div class="op-tooltip" *ngIf="hoveredOp"
+       [style.left.px]="tooltipX" [style.top.px]="tooltipY">
+    <div class="tooltip-name">{{ hoveredOp.name }}</div>
+    <div class="tooltip-row">
+      <span>Badge</span><span>{{ hoveredOp.badge }}</span>
+    </div>
+    <div class="tooltip-row">
+      <span>Estado</span>
+      <span [attr.data-status]="hoveredOp.status" class="tt-status">{{ statusLabel(hoveredOp.status) }}</span>
+    </div>
+    <div class="tooltip-row" *ngIf="hoveredOp.order_id">
+      <span>Orden</span><span>#{{ hoveredOp.order_id }} · {{ priorityLabel(hoveredOp.priority ?? '') }}</span>
+    </div>
+    <div class="tooltip-row" *ngIf="hoveredOp.step_location">
+      <span>Posición</span><span>{{ hoveredOp.step_location }}</span>
+    </div>
+    <div class="tooltip-row" *ngIf="hoveredOp.last_seen">
+      <span>GPS</span><span>hace {{ timeSince(hoveredOp.last_seen) }}</span>
+    </div>
+  </div>
+
+</div>

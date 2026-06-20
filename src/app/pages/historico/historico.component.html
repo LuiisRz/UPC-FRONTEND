@@ -1,0 +1,93 @@
+<div class="hist-page">
+
+  <div class="hist-header">
+    <div>
+      <h1 class="hist-title">Carga de <span class="accent">Datos Históricos</span></h1>
+      <p class="hist-sub">Sube archivos CSV con datos del almacén para entrenar el modelo DRL</p>
+    </div>
+  </div>
+
+  <div class="hist-layout">
+
+    <!-- Zona de carga -->
+    <div class="upload-col">
+      <div class="dropzone" [class.drag-over]="dragOver"
+           (drop)="onDrop($event)" (dragover)="onDragOver($event)" (dragleave)="onDragLeave()">
+        <div class="dz-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <p class="dz-title">Arrastra tu archivo CSV aquí</p>
+        <p class="dz-or">o</p>
+        <label class="dz-btn">
+          Seleccionar archivo
+          <input type="file" accept=".csv" (change)="onFileSelected($event)" hidden />
+        </label>
+        <p class="dz-hint">Columnas esperadas: pasillo, estante, producto, cantidad</p>
+      </div>
+
+      <!-- Estado de carga -->
+      <div class="uploading-box" *ngIf="uploading">
+        <div class="spinner"></div>
+        <span>Procesando archivo...</span>
+      </div>
+
+      <div class="error-box" *ngIf="error">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        {{ error }}
+      </div>
+
+      <!-- Resultado -->
+      <div class="result-box" *ngIf="result">
+        <div class="result-header" [class.ok]="result.ready_for_training" [class.warn]="!result.ready_for_training">
+          <svg *ngIf="result.ready_for_training" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          <svg *ngIf="!result.ready_for_training" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>{{ result.ready_for_training ? 'Archivo válido y listo para entrenar' : 'Archivo cargado con observaciones' }}</span>
+        </div>
+
+        <div class="result-stats">
+          <div class="rs"><span class="rs-val">{{ result.total_rows }}</span><span class="rs-lbl">Filas totales</span></div>
+          <div class="rs"><span class="rs-val green">{{ result.valid_rows }}</span><span class="rs-lbl">Válidas</span></div>
+          <div class="rs"><span class="rs-val red">{{ result.invalid_rows }}</span><span class="rs-lbl">Con errores</span></div>
+        </div>
+
+        <div class="missing-cols" *ngIf="result.missing_columns.length > 0">
+          <strong>Columnas faltantes:</strong> {{ result.missing_columns.join(', ') }}
+        </div>
+
+        <div class="cols-found">
+          <strong>Columnas detectadas:</strong>
+          <span class="col-tag" *ngFor="let c of result.columns">{{ c }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Historial de cargas -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Archivos Cargados</span>
+        <span class="badge">{{ datasets.length }}</span>
+      </div>
+
+      <div class="ds-empty" *ngIf="datasets.length === 0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <p>No hay archivos cargados aún</p>
+      </div>
+
+      <div class="ds-list" *ngIf="datasets.length > 0">
+        <div class="ds-item" *ngFor="let d of datasets">
+          <div class="ds-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          </div>
+          <div class="ds-info">
+            <span class="ds-name">{{ d.filename }}</span>
+            <span class="ds-meta">{{ d.valid_rows }}/{{ d.total_rows }} filas válidas · {{ formatDate(d.uploaded_at) }}</span>
+          </div>
+          <span class="ds-badge" [class.ds-ok]="d.invalid_rows === 0" [class.ds-warn]="d.invalid_rows > 0">
+            {{ d.invalid_rows === 0 ? 'OK' : d.invalid_rows + ' errores' }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
